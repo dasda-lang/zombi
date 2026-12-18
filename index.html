@@ -1,384 +1,439 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Замок против зомби</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Pixel Zombie World</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{background:#12121c;color:#eee;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;padding:8px;user-select:none}
-  #hud{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;font-size:13px}
-  .pill{background:#1f2733;border-radius:10px;padding:5px 10px}
-  #tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-  button{background:#2b3b52;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
-  button.active{background:#4c7dff}
-  button.green{background:#2f8f4e}
-  canvas{width:100%;border-radius:12px;background:#1a2a1f;touch-action:none;display:block}
-  #banner{text-align:center;padding:6px;font-size:15px;min-height:26px;color:#ffd76e}
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:10}
-  .modal.open{display:flex}
-  .box{background:#1c2430;border-radius:14px;padding:16px;width:min(92vw,420px);max-height:82vh;overflow:auto}
-  .box h3{margin-bottom:10px}
-  .box input{width:100%;padding:10px;border-radius:8px;border:1px solid #3a4a5f;background:#141b24;color:#fff;margin-bottom:8px;font-size:15px}
-  .lb-item{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #2a3140}
-  .muted{color:#8aa;font-size:12px;margin-top:8px}
-  .row{display:flex;gap:8px}.row input{flex:1}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#111}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#2a2a35;color:#eee;border:3px solid #555;border-radius:10px;padding:16px;width:min(92vw,480px);max-height:82vh;overflow-y:auto;z-index:50;display:none}
+.panel h2{color:#ffd34d;margin-bottom:10px;font-size:20px}
+.panel .row{display:flex;gap:8px;margin:6px 0;align-items:center;flex-wrap:wrap}
+.btn{background:#5a76c9;border:none;color:#fff;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:14px}
+.btn:active{transform:scale(.96)}
+.btn.green{background:#4caf50}.btn.red{background:#c94a4a}.btn.gold{background:#c9a24a}.btn.dark{background:#444}
+.item{background:#333;border:2px solid #555;border-radius:8px;padding:8px;margin:6px 0;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item .info{flex:1}
+.item b{color:#ffd34d}
+#topbar{position:fixed;top:0;left:0;right:0;display:flex;gap:10px;padding:8px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;align-items:center;z-index:20;flex-wrap:wrap}
+.bar{position:relative;width:140px;height:14px;background:#333;border-radius:7px;overflow:hidden}
+.bar>div{height:100%;border-radius:7px}
+#hpbar div{background:#e53935}#xpbar div{background:#4caf50}
+#hotbar{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:20}
+.slot{width:46px;height:46px;background:rgba(0,0,0,.6);border:2px solid #777;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;position:relative}
+.slot.sel{border-color:#ffd34d}
+.slot .cnt{position:absolute;bottom:1px;right:3px;font-size:10px;color:#ffd34d}
+#menu{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:20;flex-wrap:wrap;justify-content:center}
+#menu .btn{padding:6px 9px;font-size:12px}
+#daybanner{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);font-size:34px;color:#ffd34d;text-shadow:2px 2px #000;z-index:30;pointer-events:none;opacity:0;transition:opacity 1s}
+#toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;z-index:99;display:none}
+#touch{position:fixed;bottom:70px;left:10px;z-index:25;display:none;gap:6px}
+#touch button{width:52px;height:52px;border-radius:50%;background:#000a;color:#fff;font-size:20px;border:2px solid #666}
+.close{float:right;background:#c94a4a}
+small{color:#9aa}
+input{background:#1b1b22;border:1px solid #666;color:#fff;padding:8px;border-radius:6px;min-width:120px}
 </style>
 </head>
 <body>
-<div id="hud">
-  <span class="pill"><span id="wIcon">—</span> <span id="wName">—</span></span>
-  <span class="pill">📅 День <b id="d">1</b></span>
-  <span class="pill">🏰 <b id="hp">500</b></span>
-  <span class="pill">💰 <b id="coins">250</b></span>
+<canvas id="game"></canvas>
+<div id="topbar">
+  <span id="lvlUI">Lvl 1</span>
+  <div class="bar" id="xpbar"><div style="width:0%"></div></div>
+  <span id="xpUI">0/100 XP</span>
+  <div class="bar" id="hpbar" style="width:110px"><div style="width:100%"></div></div>
+  <span id="coinsUI">🪙 0</span><span id="starsUI">⭐ 0</span>
+  <span id="dayUI">☀️ День 1</span>
+  <span id="bearUI">🧸 0</span>
 </div>
-<canvas id="cv"></canvas>
-<div id="tools">
-  <button id="b-wall">🧱 Стена 50</button>
-  <button id="b-tower">🗼 Башня 120</button>
-  <button id="b-repair">🔨 Ремонт 30</button>
-  <button id="b-lb">🏆 Рейтинг</button>
-  <button id="b-promo">🎟 Промокод</button>
-  <button id="b-admin">🛠 Админ</button>
+<div id="hotbar"></div>
+<div id="menu">
+  <button class="btn" onclick="openPanel('shop')">🛒 Магазин</button>
+  <button class="btn" onclick="openPanel('daily')">🎁 Награда</button>
+  <button class="btn" onclick="openPanel('promo')">🎟 Промокоды</button>
+  <button class="btn" onclick="openPanel('ref')">👥 Друзья</button>
+  <button class="btn" onclick="openPanel('board')">🏆 Рейтинг</button>
+  <button class="btn" onclick="openPanel('bear')">🧸 Мишки</button>
+  <button class="btn" onclick="openPanel('custom')">🎨 Персонаж</button>
+  <button class="btn gold" onclick="openPanel('donate')">⭐ Звёзды</button>
+  <button class="btn dark" onclick="openPanel('admin')">👑</button>
 </div>
-<div id="banner"></div>
-
-<div class="modal" id="m-lb"><div class="box">
-  <h3>🏆 Топ игроков</h3><div id="lbList"></div>
-  <button style="width:100%;margin-top:10px" onclick="closeModals()">Закрыть</button>
-</div></div>
-
-<div class="modal" id="m-promo"><div class="box">
-  <h3>🎟 Ввод промокода</h3>
-  <input id="promoInput" placeholder="Например: ZMB-AB12CD">
-  <button class="green" style="width:100%" id="promoGo">Активировать</button>
-  <div class="muted" id="promoMsg"></div>
-  <button style="width:100%;margin-top:10px" onclick="closeModals()">Закрыть</button>
-</div></div>
-
-<div class="modal" id="m-admin"><div class="box">
-  <h3>🛠 Админ-панель промокодов</h3>
-  <div id="adminLogin">
-    <input id="adminPass" type="password" placeholder="Пароль администратора">
-    <button style="width:100%" id="adminEnter">Войти</button>
-  </div>
-  <div id="adminPanel" style="display:none">
-    <div class="row"><input id="promoAmount" type="number" value="500" placeholder="Сумма монет">
-    <button class="green" id="adminCreate">Создать</button></div>
-    <div id="adminList" style="margin-top:10px;font-size:13px"></div>
-  </div>
-  <button style="width:100%;margin-top:10px" onclick="closeModals()">Закрыть</button>
-</div></div>
-
-<div class="modal" id="m-over"><div class="box" style="text-align:center">
-  <h3>☠️ Замок пал!</h3>
-  <p id="overText" style="margin-bottom:12px"></p>
-  <button class="green" style="width:100%" onclick="restart()">Играть снова</button>
-</div></div>
-
+<div id="touch">
+  <button onclick="keys['ArrowLeft']=1" onpointerup="keys['ArrowLeft']=0">◀</button>
+  <button onclick="keys['ArrowRight']=1" onpointerup="keys['ArrowRight']=0">▶</button>
+  <button onclick="keys['ArrowUp']=1" onpointerup="keys['ArrowUp']=0">▲</button>
+</div>
+<div id="daybanner"></div>
+<div id="toast"></div>
+<div class="panel" id="p-shop"><button class="close btn" onclick="closePanels()">✕</button><h2>🛒 Магазин</h2><div id="shopList"></div></div>
+<div class="panel" id="p-daily"><button class="close btn" onclick="closePanels()">✕</button><h2>🎁 Ежедневная награда</h2><div id="dailyList"></div></div>
+<div class="panel" id="p-promo"><button class="close btn" onclick="closePanels()">✕</button><h2>🎟 Промокоды</h2><div class="row"><input id="promoIn" placeholder="Введите код"><button class="btn green" onclick="redeemPromo()">Активировать</button></div><div id="promoHint"></div></div>
+<div class="panel" id="p-ref"><button class="close btn" onclick="closePanels()">✕</button><h2>👥 Приведи друга</h2><p>За каждого приведённого друга: <b>+200 🪙</b> и +50 XP. Друг тоже получит бонус!</p><div class="row"><input id="refIn" placeholder="Код друга (REF-...)"><button class="btn green" onclick="applyRef()">Ввести код друга</button></div><div class="row"><input id="refLink" readonly></div><div class="row"><button class="btn" onclick="copyRef()">📋 Скопировать ссылку</button><button class="btn" onclick="shareRef()">📤 Поделиться в Telegram</button></div><p><small>Друзей приведено: <span id="refCnt">0</span></small></p></div>
+<div class="panel" id="p-board"><button class="close btn" onclick="closePanels()">✕</button><h2>🏆 Рейтинг по опыту</h2><div id="boardList"></div></div>
+<div class="panel" id="p-bear"><button class="close btn" onclick="closePanels()">✕</button><h2>🧸 Мишки</h2><p id="bearText"></p><div class="row"><button class="btn green" onclick="withdrawBear()">📤 Вывести в Telegram</button></div><p><small>Шанс выбить мишку: 10% за каждый новый уровень. Мишка с уникальным номером — твой цифровой трофей!</small></p></div>
+<div class="panel" id="p-custom"><button class="close btn" onclick="closePanels()">✕</button><h2>🎨 Кастомизация</h2><p>Цвет кожи:</p><div class="row" id="skinRow"></div><p>Цвет одежды:</p><div class="row" id="clothRow"></div><p>Головной убор:</p><div class="row" id="hatRow"></div></div>
+<div class="panel" id="p-donate"><button class="close btn" onclick="closePanels()">✕</button><h2>⭐ Донат: Telegram Stars</h2><p>Звёзды тратятся в магазине на премиум-оружие, одежду и админку.</p><div class="item"><div class="info">100 звёзд<b> — пакет «Старт»</b></div><button class="btn gold" onclick="buyStars(100)">Купить</button></div><div class="item"><div class="info">500 звёзд<b> — пакет «Ветеран»</b></div><button class="btn gold" onclick="buyStars(500)">Купить</button></div><div class="item"><div class="info">👑 Админ-статус на месяц</div><button class="btn gold" onclick="buyAdmin()">150⭐</button></div><p><small>Покупка требует реального invoice от бота: в демо показывается заглушка.</small></p></div>
+<div class="panel" id="p-admin"><button class="close btn" onclick="closePanels()">✕</button><h2>👑 Админ-панель</h2><div id="adminLogin"><div class="row"><input id="adminPass" type="password" placeholder="Пароль администратора"><button class="btn green" onclick="adminLogin()">Войти</button></div></div><div id="adminPanel" style="display:none">
+<div class="row"><button class="btn" onclick="S.coins+=1000;upd();toast('+1000 монет')">+1000 🪙</button><button class="btn" onclick="S.stars+=10;upd();toast('+10 ⭐')">+10 ⭐</button></div>
+<h3 style="margin-top:10px">Создать промокод</h3>
+<div class="row"><input id="acCode" placeholder="КОД"><input id="acCoins" type="number" placeholder="Монеты" style="width:90px"><button class="btn green" onclick="addPromo()">Создать</button></div>
+<div class="row"><label><input type="checkbox" id="acAdmin"> Даёт админку на месяц</label></div>
+<h3 style="margin-top:10px">Активные промокоды</h3><div id="promoAdmin"></div></div></div>
 <script>
-const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
-const playerName = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || 'Игрок';
-
-/* ================== НАСТРОЙКИ ================== */
-const API_URL = "";            // адрес твоего сервера, например "https://zombi-api.onrender.com" — оставь пустым для локального режима
-const ADMIN_PASSWORD = "1234"; // пароль админ-панели (в серверном режиме проверяется на сервере)
-/* =============================================== */
-
-const COLS=14, ROWS=5, CELL=48;
-const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
-cv.width=COLS*CELL; cv.height=ROWS*CELL;
-
-let coins, castleHP, day, weather, cells, zombies, arrows, spawnQueue, spawnTimer, prepTimer, dayState, gameOver, loopId, lastT, tool;
-const WEATHER = {
-  sunny:  {icon:'☀️', name:'Солнечно'},
-  rain:   {icon:'🌧️', name:'Дождь'},
-  cloudy: {icon:'☁️', name:'Пасмурно'}
+// ============ TELEGRAM ============
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+function tName(){ try{ return tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : 'Игрок'; }catch(e){ return 'Игрок'; } }
+function tgShare(url){ if(tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,'_blank'); }
+function tgAlert(t){ if(tg && tg.showAlert) tg.showAlert(t); else alert(t); }
+// ============ SAVE ============
+let S = JSON.parse(localStorage.getItem('pzw_save')||'null') || {
+  name:tName(), coins:100, stars:50, xp:0, level:1, totalXp:0, hp:100, day:1, dayTime:0.3,
+  inv:{}, weapon:'fist', armor:null, hat:'none', skin:'#f0c080', cloth:'#3a5fc9',
+  weapons:['fist'], armors:[], hats:['none'], blocksOwned:{},
+  bear:0, bearIds:[], lastDaily:0, dailyStreak:0, promoUsed:[], refCode:'', refCnt:0, refApplied:[],
+  adminUntil:0, myXpRecord:0
 };
+function save(){ localStorage.setItem('pzw_save', JSON.stringify(S)); }
+function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',2200); }
+// ============ DATA ============
+const WEAPONS = {
+  fist:{name:'Кулаки',dmg:5,price:0,stars:0,icon:'👊',prem:false},
+  wooden:{name:'Деревянный меч',dmg:12,price:150,stars:0,icon:'🗡'},
+  stone:{name:'Каменный клинок',dmg:20,price:400,stars:0,icon:'⚔'},
+  iron:{name:'Железный меч',dmg:35,price:1200,stars:0,icon:'⚔'},
+  fire:{name:'Огненный клинок',dmg:55,price:0,stars:250,icon:'🔥',prem:true},
+  laser:{name:'Лазерная пила',dmg:90,price:0,stars:600,icon:'⚡',prem:true},
+  void:{name:'Клинок Бездны',dmg:150,price:0,stars:1500,icon:'🌌',prem:true}
+};
+const ARMORS = {
+  tshirt:{name:'Футболка',def:0,price:80,stars:0,icon:'👕'},
+  leather:{name:'Кожаный доспех',def:5,price:500,stars:0,icon:'🥼'},
+  iron:{name:'Железный доспех',def:12,price:2000,stars:0,icon:'🛡'},
+  golden:{name:'Золотой доспех',def:20,price:0,stars:400,icon:'✨',prem:true},
+  ninja:{name:'Костюм ниндзя',def:18,price:0,stars:900,icon:'🥷',prem:true}
+};
+const HATS = {
+  none:{name:'Без шляпы',price:0,stars:0,icon:'🚫'},
+  cap:{name:'Кепка',price:100,stars:0,icon:'🧢'},
+  crown:{name:'Корона',price:0,stars:350,icon:'👑',prem:true},
+  halo:{name:'Нимб',price:0,stars:700,icon:'😇',prem:true}
+};
+const BLOCKS = { 1:'Трава',2:'Земля',3:'Камень',4:'Дерево',5:'Доски',6:'Уголь',7:'Железо',8:'Золото' };
+const BLOCK_DUR = {1:2,2:2,3:5,4:3,5:3,6:4,7:6,8:7};
+const BLOCK_ICON = {1:'🟩',2:'🟫',3:'⬜',4:'🪵',5:'🟧',6:'⬛',7:'⚙',8:'🟨'};
+// ============ WORLD ============
+const TS=26, W=220, H=64;
+const world = new Uint8Array(W*H);
+function getTile(x,y){ if(x<0||y<0||x>=W||y>=H) return 3; return world[y*W+x]; }
+function setTile(x,y,v){ if(x<0||y<0||x>=W||y>=H) return; world[y*W+x]=v; }
+function genWorld(){
+  const hgt=[]; let h=18;
+  for(let x=0;x<W;x++){ h += Math.round(Math.sin(x*0.12)*1.2 + (Math.random()*2-1)); h=Math.max(10,Math.min(26,h)); hgt.push(h); }
+  for(let x=0;x<W;x++) for(let y=0;y<H;y++){
+    let t=0;
+    if(y===hgt[x]) t=1; else if(y>hgt[x]&&y<hgt[x]+4) t=2; else if(y>=hgt[x]+4) t=3;
+    if(t===3&&Math.random()<0.012) t=Math.random()<0.6?6:7;
+    if(t===3&&y>50&&Math.random()<0.008) t=8;
+    setTile(x,y,t);
+  }
+  for(let x=3;x<W-3;x+=1){ const y=hgt[x]; if(Math.random()<0.05){ setTile(x,y-1,4); setTile(x,y-2,4); setTile(x,y-3,4);} }
+}
+genWorld();
+// ============ TEXTURES (Terraria-style) ============
+function makeTex(base,speck){
+  const c=document.createElement('canvas'); c.width=c.height=TS; const g=c.getContext('2d');
+  g.fillStyle=base; g.fillRect(0,0,TS,TS);
+  for(let i=0;i<40;i++){ g.fillStyle=speck[Math.floor(Math.random()*speck.length)]; g.fillRect(Math.random()*TS|0,Math.random()*TS|0,3,3); }
+  return c;
+}
+const TEX = {
+  1:makeTex('#4fae4f',['#3f9c3f','#5fc95f','#44884a']),
+  2:makeTex('#8a5a2b',['#7a4e22','#9a6a35','#6e4520']),
+  3:makeTex('#8d8d95',['#7c7c84','#9d9da5','#6c6c74']),
+  4:makeTex('#6b4a2a',['#5a3c20','#7c5a34','#4e3318']),
+  5:makeTex('#b8833f',['#a87534','#c8934c','#986829']),
+  6:makeTex('#2b2b2b',['#1c1c1c','#3d3d3d','#444']),
+  7:makeTex('#8d8d95',['#c9c9d1','#e0a070','#7c7c84']),
+  8:makeTex('#8d8d95',['#ffd34d','#ffe680','#c9a24a'])
+};
+// ============ PLAYER / ENTITIES ============
+const P = {x:20*TS,y:5*TS,vx:0,vy:0,w:20,h:38,ground:false,mineX:-1,mineT:0,face:1,anim:0};
+let zombies=[], parts=[], spawnT=0;
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=1; if(['Space','ArrowUp','ArrowLeft','ArrowRight','ArrowDown'].includes(e.code))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.code]=0);
+const cv=document.getElementById('game'), cx=cv.getContext('2d');
+function resize(){ cv.width=innerWidth; cv.height=innerHeight; } resize(); addEventListener('resize',resize);
+function solid(x,y){ const t=getTile(x,y); return t>=1&&t<=8; }
+function rectSolid(px,py,pw,ph){
+  for(let x=Math.floor(px/TS);x<=Math.floor((px+pw-1)/TS);x++)
+    for(let y=Math.floor(py/TS);y<=Math.floor((py+ph-1)/TS);y++) if(solid(x,y)) return true;
+  return false;
+}
+// ============ DAY/NIGHT + SPAWN ============
+const DAYLEN=90; // секунд на цикл
+function updateDay(dt){ S.dayTime+=dt/DAYLEN; if(S.dayTime>=1){ S.dayTime-=1; S.day++; toast('☀️ Наступил день '+S.day); banner('☀️ День '+S.day); dailyResetCheck(); }
+  const night = S.dayTime>0.5;
+  spawnT-=dt;
+  if(night && spawnT<=0 && zombies.length<8){ spawnT=3; const d=(20+Math.random()*15)*(Math.random()<.5?-1:1); zombies.push({x:P.x+d*TS,y:(surfaceAt(P.x/TS|0)-2)*TS,vx:0,vy:0,hp:30+S.day*3,max:30+S.day*3,anim:0}); }
+}
+function surfaceAt(cx0){ for(let y=0;y<H;y++) if(solid(cx0,y)) return y; return 20; }
+function banner(t){ const e=document.getElementById('daybanner'); e.textContent=t; e.style.opacity=1; setTimeout(()=>e.style.opacity=0,1800); }
+// ============ COMBAT ============
+function attackZombie(z){ const wp=WEAPONS[S.weapon]; z.hp-=wp.dmg+Math.floor(S.level*0.8); z.vx=(z.x<P.x?-1:1)*3; z.vy=-4;
+  for(let i=0;i<8;i++) parts.push({x:z.x,y:z.y,vx:Math.random()*4-2,vy:-Math.random()*3,c:'#a00',t:0.5});
+  if(z.hp<=0){ S.coins+=8+S.level*2; addXp(6+S.day); zombies=zombies.filter(q=>q!==z); toast('Зомби побеждён! +'+(8+S.level*2)+' 🪙'); }
+}
+function addXp(n){ S.xp+=n; S.totalXp+=n; if(S.totalXp>S.myXpRecord) S.myXpRecord=S.totalXp;
+  let need=S.level*100;
+  while(S.xp>=need){ S.xp-=need; S.level++; const rew=S.level*50; S.coins+=rew; toast('🎉 Уровень '+S.level+'! +'+rew+' 🪙'); banner('🎉 Уровень '+S.level+'! +'+rew+' монет');
+    if(Math.random()<0.10){ S.bear++; S.bearIds.push(S.bearIds.length? Math.max(...S.bearIds)+1:1); toast('🧸 ПОВЕЗЛО! Выбита уникальная Мишка #'+S.bearIds[S.bearIds.length-1]+'!'); }
+    need=S.level*100; }
+  upd(); save();
+}
+function hurt(n){ S.hp-=Math.max(1,n-(S.armor?ARMORS[S.armor].def:0)); if(S.hp<=0){ S.hp=100; S.x=20*TS; S.y=5*TS; S.coins=Math.max(0,S.coins-50); toast('☠️ Вы погибли! Потеряно 50 монет'); zombies=[]; } upd(); }
+// ============ INPUT ============
 
-function reset(){
-  coins=250; castleHP=500; day=1; tool=null; gameOver=false;
-  cells=Array.from({length:ROWS},()=>Array(COLS).fill(null));
-  zombies=[]; arrows=[]; spawnQueue=[]; spawnTimer=0;
-  dayState='prep'; prepTimer=6; rollWeather();
-  document.getElementById('m-over').classList.remove('open');
-}
-function rollWeather(){
-  const k=['sunny','rain','cloudy'][Math.floor(Math.random()*3)];
-  weather=k;
-  document.getElementById('wIcon').textContent=WEATHER[k].icon;
-  document.getElementById('wName').textContent=WEATHER[k].name;
-}
-
-/* ---------- Волны ---------- */
-function startDay(){
-  dayState='fight'; spawnTimer=0.5;
-  const n=4+day*2;
-  for(let i=0;i<n;i++) spawnQueue.push(Math.floor(Math.random()*ROWS));
-}
-function endDay(){
-  coins+=40+day*5; day++; dayState='prep'; prepTimer=6; rollWeather();
-}
-
-/* ---------- Зомби ---------- */
-function spawnZombie(row){
-  zombies.push({row, x:cv.width+CELL, hp:50+day*15, maxhp:50+day*15,
-                speed:20+day*3, dmg:10+Math.floor(day*1.5), atkT:0});
-}
-function updateZombies(dt){
-  const slow=weather==='rain'?0.8:1;
-  for(let i=zombies.length-1;i>=0;i--){
-    const z=zombies[i], col=Math.floor(z.x/CELL);
-    let blocked=null;
-    if(col>=1){ const c=cells[z.row][col]; if(c && z.x<=(col+1)*CELL+4) blocked=c; }
-    if(z.x<=CELL){
-      z.atkT+=dt; if(z.atkT>0.8){ z.atkT=0; castleHP-=z.dmg; }
-    } else if(blocked){
-      z.atkT+=dt; if(z.atkT>0.8){ z.atkT=0; blocked.hp-=z.dmg; if(blocked.hp<=0) cells[z.row][col]=null; }
-    } else z.x-=z.speed*slow*dt;
-  }
-}
-function updateTowers(dt){
-  const cdMax=weather==='rain'?1.3:1.0;
-  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
-    const cell=cells[r][c];
-    if(cell && cell.type==='tower'){
-      cell.cd=(cell.cd||0)-dt;
-      if(cell.cd<=0){
-        let best=null;
-        for(const z of zombies) if(z.row===r && z.x>c*CELL && (!best || z.x<best.x)) best=z;
-        if(best){
-          cell.cd=cdMax;
-          arrows.push({x:c*CELL+CELL/2, y:r*CELL+CELL/2, dmg:25});
-        }
-      }
-    }
-  }
-}
-function updateArrows(dt){
-  for(let i=arrows.length-1;i>=0;i--){
-    const a=arrows[i]; a.x+=350*dt;
-    if(a.x>cv.width){ arrows.splice(i,1); continue; }
-    for(let j=zombies.length-1;j>=0;j--){
-      const z=zombies[j];
-      if(z.row===Math.floor(a.y/CELL) && Math.abs(z.x-a.x)<20){
-        z.hp-=a.dmg; arrows.splice(i,1);
-        if(z.hp<=0){
-          zombies.splice(j,1);
-          coins+=Math.round((10+day)*(weather==='sunny'?1.25:1));
-        }
-        break;
-      }
-    }
-  }
-}
-
-/* ---------- Игровой цикл ---------- */
-function update(dt){
-  if(gameOver) return;
-  if(dayState==='prep'){
-    prepTimer-=dt;
-    document.getElementById('banner').textContent =
-      `⚔️ Волна ${day} через ${Math.ceil(prepTimer)} с — погода: ${WEATHER[weather].icon}`;
-    if(prepTimer<=0){ startDay(); document.getElementById('banner').textContent=''; }
-  } else {
-    spawnTimer-=dt;
-    if(spawnTimer<=0 && spawnQueue.length){
-      spawnZombie(spawnQueue.shift());
-      spawnTimer=Math.max(0.6, 2.2-day*0.1);
-    }
-    updateZombies(dt); updateTowers(dt); updateArrows(dt);
-    if(!spawnQueue.length && !zombies.length) endDay();
-    if(castleHP<=0){ gameOver=true; endGame(); }
-  }
-  document.getElementById('d').textContent=day;
-  document.getElementById('hp').textContent=Math.max(0,Math.round(castleHP));
-  document.getElementById('coins').textContent=Math.round(coins);
-}
-
-function draw(){
-  // фон по погоде
-  ctx.fillStyle = weather==='sunny' ? '#2d3b25' : weather==='rain' ? '#1e2833' : '#252a33';
-  ctx.fillRect(0,0,cv.width,cv.height);
-  if(weather==='rain'){
-    ctx.strokeStyle='rgba(150,190,255,.35)';
-    for(let i=0;i<40;i++){
-      const x=(i*97+performance.now()/3)%cv.width, y=(i*53+performance.now()/2)%cv.height;
-      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-3,y+10); ctx.stroke();
-    }
-  }
-  // сетка
-  ctx.strokeStyle='rgba(255,255,255,.07)';
-  for(let c=0;c<=COLS;c++){ ctx.beginPath(); ctx.moveTo(c*CELL,0); ctx.lineTo(c*CELL,cv.height); ctx.stroke(); }
-  for(let r=0;r<=ROWS;r++){ ctx.beginPath(); ctx.moveTo(0,r*CELL); ctx.lineTo(cv.width,r*CELL); ctx.stroke(); }
-  // замок
-  for(let r=0;r<ROWS;r++){
-    ctx.font='34px serif'; ctx.textAlign='center';
-    ctx.fillText('🏰', CELL/2, r*CELL+CELL/2+12);
-  }
-  // постройки
-  ctx.font='26px serif';
-  for(let r=0;r<ROWS;r++) for(let c=1;c<COLS;c++){
-    const cell=cells[r][c];
-    if(!cell) continue;
-    if(cell.type==='wall'){
-      ctx.fillStyle='#7a5230'; ctx.fillRect(c*CELL+4,r*CELL+6,CELL-8,CELL-12);
-      ctx.fillStyle='rgba(0,0,0,.45)';
-      ctx.fillRect(c*CELL+4, r*CELL+6+(CELL-12)*(cell.hp/cell.maxhp), CELL-8, (CELL-12)*(1-cell.hp/cell.maxhp));
-    } else {
-      ctx.fillStyle='#3d5a80'; ctx.fillRect(c*CELL+10,r*CELL+14,CELL-20,CELL-24);
-      ctx.fillText('🗼', c*CELL+CELL/2, r*CELL+CELL/2+9);
-    }
-  }
-  // зомби и стрелы
-  for(const z of zombies){
-    ctx.font='28px serif';
-    ctx.fillText('🧟', z.x, z.row*CELL+CELL/2+10);
-    ctx.fillStyle='#a00'; ctx.fillRect(z.x-14, z.row*CELL+2, 28*(z.hp/z.maxhp), 4);
-  }
-  ctx.fillStyle='#ffe08a';
-  for(const a of arrows) ctx.fillRect(a.x-8,a.y-1,10,2);
-  // выбор инструмента — подсветка
-  if(tool){
-    ctx.fillStyle='rgba(255,255,255,.08)';
-    ctx.fillRect(0,0,cv.width,cv.height);
-  }
-}
-
-function frame(t){
-  if(!lastT) lastT=t;
-  const dt=Math.min(0.05,(t-lastT)/1000); lastT=t;
-  update(dt); draw();
-  loopId=requestAnimationFrame(frame);
-}
-
-/* ---------- Строительство ---------- */
-function setTool(name){
-  tool = tool===name ? null : name;
-  document.querySelectorAll('#tools button').forEach(b=>b.classList.remove('active'));
-  if(tool==='wall') document.getElementById('b-wall').classList.add('active');
-  if(tool==='tower') document.getElementById('b-tower').classList.add('active');
-  if(tool==='repair') document.getElementById('b-repair').classList.add('active');
-}
-document.getElementById('b-wall').onclick=()=>setTool('wall');
-document.getElementById('b-tower').onclick=()=>setTool('tower');
-document.getElementById('b-repair').onclick=()=>setTool('repair');
-
-cv.addEventListener('click', e=>{
-  if(gameOver) return;
-  const rect=cv.getBoundingClientRect();
-  const x=(e.clientX-rect.left)*cv.width/rect.width;
-  const y=(e.clientY-rect.top)*cv.height/rect.height;
-  const c=Math.floor(x/CELL), r=Math.floor(y/CELL);
-  if(c<1||c>=COLS) return;
-  const cell=cells[r][c];
-  if(tool==='wall' && !cell && coins>=50){ coins-=50; cells[r][c]={type:'wall',hp:120,maxhp:120}; setTool('wall'); }
-  else if(tool==='tower' && !cell && coins>=120){ coins-=120; cells[r][c]={type:'tower',hp:80,maxhp:80}; setTool('tower'); }
-  else if(tool==='repair' && cell && coins>=30 && cell.hp<cell.maxhp){
-    coins-=30; cell.hp=Math.min(cell.maxhp,cell.hp+60);
-  }
+let viewX=0,viewY=0,selBlock=0;
+cv.addEventListener('contextmenu',e=>{ e.preventDefault();
+  const wx=e.clientX+viewX, wy=e.clientY+(window.scrollY||0);
+  const tx=Math.floor(wx/TS), ty=Math.floor((wy)/TS);
+  const dist=Math.hypot(tx*TS+TS/2-(P.x+P.w/2), ty*TS+TS/2-(P.y+P.h/2));
+  if(dist<=5*TS && (S.inv[selBlock]||0)>0){ if(!rectSolid(tx*TS,ty*TS,TS,TS) || getTile(tx,ty)===0){ if(getTile(tx,ty)===0 && !(tx*TS<P.x+P.w && tx*TS+TS>P.x && ty*TS<P.y+P.h && ty*TS+TS>P.y)){ S.inv[selBlock]--; setTile(tx,ty,selBlock); save(); upd(); renderHotbar(); } } }
 });
-
-/* ---------- Рейтинг ---------- */
-async function api(path, opts){
-  if(!API_URL) return null;
-  try{ const r=await fetch(API_URL+path, opts); return await r.json(); }
-  catch(e){ return null; }
-}
-document.getElementById('b-lb').onclick=async ()=>{
-  const remote=await api('/leaderboard');
-  let list = remote || JSON.parse(localStorage.getItem('zlb')||'[]');
-  document.getElementById('lbList').innerHTML = list.length
-    ? list.slice(0,20).map((it,i)=>`<div class="lb-item"><span>${i+1}. ${it.name}</span><b>волна ${it.score}</b></div>`).join('')
-    : '<div class="muted">Пока никто не играл</div>';
-  document.getElementById('m-lb').classList.add('open');
-};
-async function submitScore(){
-  const remote=await api('/leaderboard',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:playerName, score:day})});
-  if(!remote){
-    const l=JSON.parse(localStorage.getItem('zlb')||'[]');
-    l.push({name:playerName, score:day});
-    l.sort((a,b)=>b.score-a.score);
-    localStorage.setItem('zlb', JSON.stringify(l.slice(0,50)));
+// attack key
+let atkT=0;
+// ============ LOOP ============
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  // player physics
+  const sp=3.2;
+  if(keys['ArrowLeft']||keys['KeyA']){P.vx=-sp;P.face=-1;} else if(keys['ArrowRight']||keys['KeyD']){P.vx=sp;P.face=1;} else P.vx=0;
+  if((keys['ArrowUp']||keys['KeyW']||keys['Space'])&&P.ground){P.vy=-8.4;P.ground=false;}
+  P.vy+=0.42; if(P.vy>12)P.vy=12;
+  let nx=P.x+P.vx;
+  if(!rectSolid(nx,P.y,P.w,P.h)) P.x=nx; else { P.vx=0; }
+  let ny=P.y+P.vy;
+  if(!rectSolid(P.x,ny,P.w,P.h)){ P.y=ny; P.ground=false; } else { if(P.vy>0)P.ground=true; P.vy=0; }
+  if(P.x<0)P.x=0; if(P.x>W*TS-P.w)P.x=W*TS-P.w;
+  P.anim+=Math.abs(P.vx)*0.15;
+  // attack
+  atkT-=dt;
+  if((keys['KeyJ']||keys['KeyF'])&&atkT<=0){ atkT=0.4; let hit=false;
+    for(const z of zombies){ if(Math.abs(z.x-P.x)<60&&Math.abs(z.y-P.y)<50){ attackZombie(z); hit=true; } }
   }
-}
-function endGame(){
-  submitScore();
-  document.getElementById('overText').textContent=`${playerName}, ты продержался ${day-1} ${day-1===1?'день':(day-1<5?'дня':'дней')} (волна ${day})`;
-  document.getElementById('m-over').classList.add('open');
-}
-function restart(){ reset(); }
-
-/* ---------- Промокоды ---------- */
-document.getElementById('b-promo').onclick=()=>{
-  document.getElementById('promoMsg').textContent='';
-  document.getElementById('promoInput').value='';
-  document.getElementById('m-promo').classList.add('open');
-};
-document.getElementById('promoGo').onclick=async ()=>{
-  const code=document.getElementById('promoInput').value.trim().toUpperCase();
-  if(!code) return;
-  const remote=await api('/promo/'+encodeURIComponent(code));
-  let res='Код не найден или уже использован';
-  if(remote){
-    if(remote.ok){ coins+=remote.amount; res=`✅ +${remote.amount} монет!`; }
-  } else {
-    const codes=JSON.parse(localStorage.getItem('zpromo')||'[]');
-    const c=codes.find(x=>x.code===code && !x.used);
-    if(c){ c.used=true; localStorage.setItem('zpromo',JSON.stringify(codes));
-      coins+=c.amount; res=`✅ +${c.amount} монет!`; }
+  // zombies
+  for(const z of zombies){
+    z.vy+=0.42; z.vx = z.x<P.x?1.1:-1.1; z.anim+=0.1;
+    if(!rectSolid(z.x+z.vx,z.y,18,30)) z.x+=z.vx; else if(z.ground!==false){ z.vy=-6.5; }
+    let zny=z.y+z.vy;
+    if(!rectSolid(z.x,zny,18,30)) z.y=zny; else { z.vy=0; }
+    if(Math.abs(z.x-P.x)<26&&Math.abs(z.y-P.y)<36){ if(!z.atk||now-z.atk>1000){ z.atk=now; hurt(8+S.day); } }
+    if(Math.random()<0.02) parts.push({x:z.x+8,y:z.y+4,vx:Math.random()*.6-.3,vy:-.4,c:'#4a5',t:.6});
   }
-  document.getElementById('promoMsg').textContent=res;
-};
-
-/* ---------- Админ ---------- */
-let adminOk=false;
-document.getElementById('b-admin').onclick=()=>{
-  document.getElementById('m-admin').classList.add('open');
-  document.getElementById('adminLogin').style.display=adminOk?'none':'block';
-  document.getElementById('adminPanel').style.display=adminOk?'block':'none';
-  if(adminOk) renderAdminList();
-};
-document.getElementById('adminEnter').onclick=async ()=>{
-  const pass=document.getElementById('adminPass').value;
-  const remote=await api('/admin/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass})});
-  if(pass===ADMIN_PASSWORD || (remote && remote.ok)){
-    adminOk=true;
-    document.getElementById('adminLogin').style.display='none';
-    document.getElementById('adminPanel').style.display='block';
-    renderAdminList();
-  } else alert('Неверный пароль');
-};
-function renderAdminList(list){
-  const codes = list || JSON.parse(localStorage.getItem('zpromo')||'[]');
-  document.getElementById('adminList').innerHTML = codes.length
-    ? codes.map(c=>`<div class="lb-item"><span>${c.code}</span><span>${c.amount} 🪙 ${c.used?'— использован':'✅'}</span></div>`).join('')
-    : '<div class="muted">Кодов пока нет</div>';
+  // particles
+  parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.2;p.t-=dt;return p.t>0;});
+  updateDay(dt);
+  // camera
+  viewX = P.x-cv.width/2+P.w/2; viewY=P.y-cv.height/2;
+  viewX=Math.max(0,Math.min(W*TS-cv.width,viewX)); viewY=Math.max(0,Math.min(H*TS-cv.height,viewY));
+  draw();
+  requestAnimationFrame(loop);
 }
-document.getElementById('adminCreate').onclick=async ()=>{
-  const amount=Math.max(1,+document.getElementById('promoAmount').value||500);
-  const code='ZMB-'+Math.random().toString(36).slice(2,8).toUpperCase();
-  const remote=await api('/admin/codes',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({password:document.getElementById('adminPass').value, amount})});
-  if(remote && remote.ok){
-    renderAdminList(await (await fetch(API_URL+'/admin/codes-list')).json().catch(()=>[]) || []);
-    document.getElementById('adminList').innerHTML=`<div class="muted">Код создан: <b>${remote.code}</b> — раздай его игрокам</div>`+document.getElementById('adminList').innerHTML;
-  } else {
-    const codes=JSON.parse(localStorage.getItem('zpromo')||'[]');
-    codes.push({code, amount, used:false});
-    localStorage.setItem('zpromo',JSON.stringify(codes));
-    renderAdminList(codes);
-    document.getElementById('adminList').innerHTML=`<div class="muted">Код создан: <b>${code}</b> на ${amount} монет</div>`;
+// ============ DRAW ============
+function draw(){
+  const night=S.dayTime>0.5, dusk=Math.min(1,Math.max(0,Math.abs(S.dayTime-0.5)*6));
+  cx.imageSmoothingEnabled=false;
+  cx.fillStyle=night?'#0a0a1e':'#7ec8ff'; cx.fillRect(0,0,cv.width,cv.height);
+  cx.save(); cx.translate(-Math.floor(viewX),-Math.floor(viewY));
+  const x0=Math.max(0,Math.floor(viewX/TS)),x1=Math.min(W,x0+cv.width/TS+2);
+  const y0=Math.max(0,Math.floor(viewY/TS)),y1=Math.min(H,y0+cv.height/TS+2);
+  for(let x=x0;x<x1;x++)for(let y=y0;y<y1;y++){ const t=getTile(x,y); if(t) cx.drawImage(TEX[t],x*TS,y*TS); }
+  // player
+  drawPlayer(P.x,P.y);
+  // zombies
+  for(const z of zombies){
+    cx.fillStyle='#2e7d32'; cx.fillRect(z.x,z.y+8,18,22);
+    cx.fillStyle='#66bb6a'; cx.fillRect(z.x+2,z.y,14,12);
+    cx.fillStyle='#fff'; cx.fillRect(z.x+3,z.y+4,4,4); cx.fillRect(z.x+10,z.y+4,4,4);
+    cx.fillStyle='#000'; cx.fillRect(z.x+4,z.y+5,2,2); cx.fillRect(z.x+11,z.y+5,2,2);
+    cx.fillStyle='#a00'; cx.fillRect(z.x,z.y+2,18*z.hp/z.max,3);
   }
-};
-
-function closeModals(){ document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open')); }
-
-/* ---------- Старт ---------- */
-reset();
-requestAnimationFrame(frame);
+  for(const p of parts){ cx.fillStyle=p.c; cx.fillRect(p.x,p.y,3,3); }
+  cx.restore();
+  // night overlay
+  if(night){ cx.fillStyle='rgba(5,5,40,'+(dusk*0.45)+')'; cx.fillRect(0,0,cv.width,cv.height); }
+}
+function drawPlayer(px,py){
+  const bob=Math.abs(Math.sin(P.anim))*2;
+  cx.fillStyle=S.skin; cx.fillRect(px+2,py+2+bob*0.3,16,14); // head
+  cx.fillStyle='#222'; cx.fillRect(px+5+(P.face>0?0:6),py+7,4,4); cx.fillRect(px+11-(P.face>0?0:6),py+7,4,4);
+  cx.fillStyle=S.cloth; cx.fillRect(px,py+16,20,14); // torso (shirt)
+  cx.fillStyle=S.skin; cx.fillRect(px+(P.face>0?-4:20),py+18,5,10); // arm
+  cx.fillStyle='#2b2b3a'; cx.fillRect(px+3,py+30,6,8); cx.fillRect(px+11,py+30,6,8); // legs
+  // hat
+  if(S.hat==='cap'){ cx.fillStyle='#c94a4a'; cx.fillRect(px+1,py-2,18,5); cx.fillRect(px+(P.face>0?14:-4),py,8,3); }
+  if(S.hat==='crown'){ cx.fillStyle='#ffd34d'; cx.fillRect(px+3,py-4,14,5); cx.fillRect(px+5,py-8,3,4);cx.fillRect(px+9,py-9,3,5);cx.fillRect(px+13,py-8,3,4); }
+  if(S.hat==='halo'){ cx.strokeStyle='#ffe680'; cx.lineWidth=2; cx.beginPath(); cx.ellipse(px+10,py-6,9,3,0,0,7); cx.stroke(); }
+  // weapon
+  const wp=WEAPONS[S.weapon];
+  if(S.weapon!=='fist'){ cx.fillStyle=S.weapon==='laser'?'#4cf':S.weapon==='void'?'#7a4dff':S.weapon==='fire'?'#f80':'#ccc'; cx.fillRect(px+(P.face>0?18:-6),py+18,4,12); }
+}
+// ============ UI ============
+function upd(){
+  document.getElementById('lvlUI').textContent='Lvl '+S.level;
+  document.getElementById('xpUI').textContent=S.xp+'/'+(S.level*100)+' XP';
+  document.getElementById('xpbar').firstChild.style.width=(S.xp/(S.level*100)*100)+'%';
+  document.getElementById('hpbar').firstChild.style.width=S.hp+'%';
+  document.getElementById('coinsUI').textContent='🪙 '+S.coins;
+  document.getElementById('starsUI').textContent='⭐ '+S.stars;
+  document.getElementById('dayUI').textContent=(S.dayTime>0.5?'🌙':'☀️')+' День '+S.day;
+  document.getElementById('bearUI').textContent='🧸 '+S.bear;
+  save();
+}
+function renderHotbar(){
+  const hb=document.getElementById('hotbar'); hb.innerHTML='';
+  const items=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+  items.forEach((k,i)=>{ const d=document.createElement('div'); d.className='slot'+(selBlock==k?' sel':'');
+    d.innerHTML=BLOCK_ICON[k]+'<span class="cnt">'+S.inv[k]+'</span>'; d.onclick=()=>{selBlock=+k;renderHotbar();}; hb.appendChild(d); });
+}
+function openPanel(id){
+  closePanels(); document.getElementById('p-'+id).style.display='block';
+  if(id==='shop')renderShop(); if(id==='daily')renderDaily(); if(id==='board')renderBoard();
+  if(id==='bear')renderBear(); if(id==='custom')renderCustom(); if(id==='admin')renderAdmin();
+  if(id==='ref'){ document.getElementById('refCnt').textContent=S.refCnt;
+    document.getElementById('refLink').value=location.href.split('?')[0].split('#')[0]+'#ref='+S.refCode; }
+}
+function closePanels(){ document.querySelectorAll('.panel').forEach(p=>p.style.display='none'); }
+// SHOP
+function renderShop(){
+  const el=document.getElementById('shopList'); el.innerHTML='';
+  const add=(list,type,kind)=>{
+    for(const k in list){ const it=list[k]; const owned=type==='w'?S.weapons.includes(k):type==='a'?S.armors.includes(k):S.hats.includes(k);
+      const afford=it.stars? S.stars>=it.stars : S.coins>=it.price;
+      const d=document.createElement('div'); d.className='item';
+      d.innerHTML='<div class="info">'+it.icon+' <b>'+it.name+'</b>'+(it.dmg?' ⚔'+it.dmg:'')+(it.def?' 🛡'+it.def:'')+(it.prem?' <span style="color:#ffd34d">PREM</span>':'')+'</div>';
+      const b=document.createElement('button'); b.className='btn '+(owned?'dark':it.stars?'gold':'green');
+      b.textContent=owned?'Экипировать':it.stars?it.stars+' ⭐':it.price+' 🪙';
+      if(!owned&&!afford)b.style.opacity=.5;
+      b.onclick=()=>{ if(owned){ if(type==='w')S.weapon=k; if(type==='a'){S.armor=S.armor===k?null:k;} if(type==='h')S.hat=k; toast('Экипировано: '+it.name); upd(); return; }
+        if(!afford){toast('Недостаточно средств!');return;}
+        if(it.stars)S.stars-=it.stars; else S.coins-=it.price;
+        if(type==='w'){S.weapons.push(k);S.weapon=k;} if(type==='a'){S.armors.push(k);S.armor=k;} if(type==='h'){S.hats.push(k);S.hat=k;}
+        toast('Куплено: '+it.name+'!'); upd(); renderShop(); };
+      d.appendChild(b); el.appendChild(d); }
+  };
+  el.innerHTML='<h3>⚔ Оружие</h3>'; add(WEAPONS,'w');
+  el.innerHTML+='<h3>👕 Одежда (броня)</h3>'; add(ARMORS,'a');
+  el.innerHTML+='<h3>🧢 Головные уборы</h3>'; add(HATS,'h');
+}
+// DAILY
+function dailyResetCheck(){ const today=new Date().toDateString();
+  if(S.lastDaily!==today){ S.lastDaily=0; } save(); }
+function renderDaily(){
+  const el=document.getElementById('dailyList'); el.innerHTML='';
+  const rews=[50,100,150,200,250,300,500]; const today=new Date().toDateString();
+  const claimed=S.lastDaily===today;
+  const nextDay=(S.dailyStreak%7)+1;
+  rews.forEach((r,i)=>{ const day=i+1; const d=document.createElement('div'); d.className='item';
+    d.innerHTML='<div class="info">День '+day+' — <b>'+r+' 🪙</b>'+(day===7?' 🎁 x2!':'')+'</div>';
+    const done=day<nextDay||(claimed&&day===nextDay);
+    const isNext=!done&&day===nextDay;
+    const b=document.createElement('button'); b.className='btn '+(done?'dark':isNext?'green':'dark');
+    b.textContent=done?'✓':isNext?'Забрать':'⏳';
+    b.onclick=()=>{ if(done){toast('Уже получено!');return;} if(day!==nextDay){toast('Сначала день '+nextDay+'!');return;}
+      S.coins+=r; S.dailyStreak++; S.lastDaily=today; if(S.dailyStreak>0&&S.dailyStreak%7===0){S.coins+=500;toast('🎁 Полная неделя! +500 бонус!');}
+      toast('+'+r+' монет за день '+day+'!'); upd(); renderDaily(); };
+    d.appendChild(b); el.appendChild(d); });
+}
+// PROMO
+let customPromos=JSON.parse(localStorage.getItem('pzw_promos')||'[]');
+const BASE_PROMOS=[{code:'START100',coins:100,admin:false},{code:'ZOMBIE200',coins:200,admin:false},{code:'ADMIN_GIFT',coins:0,admin:true}];
+function allPromos(){ return BASE_PROMOS.concat(customPromos); }
+function redeemPromo(){
+  const c=document.getElementById('promoIn').value.trim().toUpperCase();
+  const p=allPromos().find(x=>x.code===c);
+  if(!p){document.getElementById('promoHint').innerHTML='<span style="color:#f66">Неверный код</span>';return;}
+  if(S.promoUsed.includes(c)){document.getElementById('promoHint').innerHTML='<span style="color:#f66">Уже использован</span>';return;}
+  S.promoUsed.push(c); S.coins+=p.coins;
+  if(p.admin){S.adminUntil=Date.now()+30*24*3600*1000; toast('👑 Админка активирована на месяц!');}
+  if(p.coins)toast('+'+p.coins+' монет по промокоду!');
+  document.getElementById('promoHint').innerHTML='<span style="color:#4f4">Активирован! +'+p.coins+' 🪙'+(p.admin?' + админка':'')+'</span>';
+  upd();
+}
+// REFERRAL
+if(!S.refCode){ S.refCode='REF-'+Math.random().toString(36).slice(2,8).toUpperCase(); }
+const hashRef=location.hash.match(/ref=([\w-]+)/);
+if(hashRef&&!S.refApplied.includes(hashRef[1])&&hashRef[1]!==S.refCode){
+  S.refApplied.push(hashRef[1]); S.refCnt++; S.coins+=200; addXp(50);
+  setTimeout(()=>{toast('👥 Друг по ссылке! +200 монет, +50 XP');upd();},800);
+}
+function copyRef(){ const i=document.getElementById('refLink'); i.select(); document.execCommand('copy'); toast('Ссылка скопирована!'); }
+function shareRef(){ tgShare('https://t.me/share/url?url='+encodeURIComponent(document.getElementById('refLink').value)+'&text='+encodeURIComponent('Играй со мной в Pixel Zombie World! Заходи по ссылке — оба получим бонус! 🧟')); }
+function applyRef(){ const c=document.getElementById('refIn').value.trim().toUpperCase();
+  if(!c||S.refApplied.includes(c)||c===S.refCode){toast('Код не принят');return;}
+  S.refApplied.push(c); S.refCnt++; S.coins+=200; addXp(50); toast('👥 Друг добавлен! +200 монет'); document.getElementById('refCnt').textContent=S.refCnt; upd(); }
+// LEADERBOARD
+const BOTS=[{name:'ZombieSlayer',xp:8400},{name:'KriptaMaster',xp:5200},{name:'Пиксель',xp:3100},{name:'Steve',xp:1700},{name:'Нюша',xp:900}];
+function renderBoard(){
+  const el=document.getElementById('boardList'); const rows=BOTS.concat([{name:S.name+' (вы)',xp:S.totalXp}]).sort((a,b)=>b.xp-a.xp);
+  el.innerHTML=rows.map((r,i)=>'<div class="item"><div class="info">'+(i<3?['🥇','🥈','🥉'][i]:(i+1)+'.')+' '+r.name+'</div><b>'+r.xp+' XP</b></div>').join('');
+}
+// BEAR
+function renderBear(){
+  document.getElementById('bearText').innerHTML='У вас мишек: <b>'+S.bear+'</b><br>'+ (S.bearIds.length?'Ваши уникальные номера: '+S.bearIds.map(i=>'#'+i).join(', '):'Пока ни одного — качай уровни! Шанс 10% за уровень.');
+}
+function withdrawBear(){
+  if(S.bear<1){tgAlert('У вас нет мишек! Качайте уровни — шанс 10% за каждый уровень.');return;}
+  const link='https://t.me/share/url?url='+encodeURIComponent(location.href)+'&text='+encodeURIComponent('Я выбил мишку в Pixel Zombie World! 🧸 Всего: '+S.bear+'. Присоединяйся!');
+  tgShare(link); toast('Мишка отправлена в Telegram! 🧸');
+}
+// CUSTOM
+function renderCustom(){
+  const skins=['#f0c080','#e8b090','#c98850','#8a5a2b','#ffe0b0','#a0c9e8','#90ee90','#ff9ecf'];
+  const cloths=['#3a5fc9','#c94a4a','#4caf50','#ffd34d','#9c27b0','#ff7f00','#222','#fff'];
+  const mk=(rowId,arr,key)=>{ const r=document.getElementById(rowId); r.innerHTML='';
+    arr.forEach(c=>{ const b=document.createElement('button'); b.style.cssText='width:34px;height:34px;border-radius:6px;border:3px solid '+(S[key]===c?'#ffd34d':'#555')+';background:'+c; b.onclick=()=>{S[key]=c;save();renderCustom();}; r.appendChild(b); }); };
+  mk('skinRow',skins,'skin'); mk('clothRow',cloths,'cloth');
+  const hr=document.getElementById('hatRow'); hr.innerHTML='';
+  for(const k in HATS){ if(!S.hats.includes(k))continue; const b=document.createElement('button'); b.className='btn'+(S.hat===k?' gold':''); b.textContent=HATS[k].icon+' '+HATS[k].name; b.onclick=()=>{S.hat=k;save();renderCustom();}; hr.appendChild(b); }
+}
+// DONATE
+function buyStars(n){ if(tg&&tg.openInvoice){ tgAlert('Демо: invoice не подключён. Создайте Stars-платёж через @BotFather и вставьте ссылку в функцию buyStars.'); } else tgAlert('Откройте игру через Telegram, чтобы покупать за звёзды. Демо: +'+n+' звёзд начислено вручную.'); S.stars+=n; upd(); }
+function buyAdmin(){ if(S.stars<150){toast('Нужно 150 звёзд!');return;} S.stars-=150; S.adminUntil=Date.now()+30*24*3600*1000; toast('👑 Админка активирована на месяц!'); upd(); }
+// ADMIN
+function isAdmin(){ return S.adminUntil>Date.now(); }
+function adminLogin(){ if(document.getElementById('adminPass').value==='12345678910'||isAdmin()){
+    document.getElementById('adminLogin').style.display='none'; document.getElementById('adminPanel').style.display='block'; renderAdminPromos();
+  } else toast('Неверный пароль!'); }
+function renderAdminPromos(){ document.getElementById('promoAdmin').innerHTML=customPromos.map(p=>'<div class="item"><div class="info">'+p.code+' — '+p.coins+'🪙'+(p.admin?' +админка':'')+'</div></div>').join('')||'<small>Пока пусто</small>'; }
+function addPromo(){ const c=document.getElementById('acCode').value.trim().toUpperCase(); const n=+document.getElementById('acCoins').value||0;
+  if(!c){toast('Введите код');return;} customPromos.push({code:c,coins:n,admin:document.getElementById('acAdmin').checked});
+  localStorage.setItem('pzw_promos',JSON.stringify(customPromos)); renderAdminPromos(); toast('Промокод создан!'); }
+// TOUCH CONTROLS
+if(('ontouchstart' in window)||innerWidth<800){ document.getElementById('touch').style.display='flex'; }
+// MINE (improved: hold to mine)
+let mineHold=false, mineTile=null, mineProg=0;
+cv.addEventListener('pointerdown',e=>{ const tx=Math.floor((e.clientX+viewX)/TS), ty=Math.floor((e.clientY+viewY)/TS);
+  const dist=Math.hypot(tx*TS+TS/2-(P.x+P.w/2),ty*TS+TS/2-(P.y+P.h/2));
+  if(dist<=5*TS){ const t=getTile(tx,ty);
+    if(t>0){ mineTile=[tx,ty,t]; mineProg=0; } else if((S.inv[selBlock]||0)>0){ if(!(tx*TS<P.x+P.w&&tx*TS+TS>P.x&&ty*TS<P.y+P.h&&ty*TS+TS>P.y)){ S.inv[selBlock]--; setTile(tx,ty,selBlock); save(); upd(); renderHotbar(); } } }
+});
+cv.addEventListener('pointermove',e=>{ if(mineHold&&mineTile){ const tx=Math.floor((e.clientX+viewX)/TS),ty=Math.floor((e.clientY+viewY)/TS);
+  const t=getTile(tx,ty); if(t>0){ mineTile=[tx,ty,t]; mineProg=0; } else { if((S.inv[selBlock]||0)>0&&!(tx*TS<P.x+P.w&&tx*TS+TS>P.x&&ty*TS<P.y+P.h&&ty*TS+TS>P.y)){S.inv[selBlock]--;setTile(tx,ty,selBlock);save();upd();renderHotbar();} } } });
+cv.addEventListener('pointerdown',()=>{mineHold=true;});
+addEventListener('pointerup',()=>{mineHold=false;});
+// simple hold-to-mine in loop
+setInterval(()=>{ if(mineTile){ const [tx,ty,t]=mineTile; if(getTile(tx,ty)!==t){mineTile=null;return;}
+  mineProg++; if(mineProg>=BLOCK_DUR[t]*12){ setTile(tx,ty,0); S.inv[t]=(S.inv[t]||0)+1;
+    if(t===4||t===5){S.inv[5]=(S.inv[5]||0)+1;} if(t===6){S.coins+=5;} if(t===7){S.coins+=15;} if(t===8){S.coins+=40;}
+    mineTile=null; save(); upd(); renderHotbar(); } } },83);
+renderHotbar(); upd(); requestAnimationFrame(loop);
+banner('🎉 Добро пожаловать, '+S.name+'!');
+setTimeout(()=>toast('ЛКМ/тап — копать, ПКМ/тап по пустому — ставить блок. F — атака!'),1000);
 </script>
 </body>
 </html>
